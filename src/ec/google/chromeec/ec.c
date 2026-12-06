@@ -1644,10 +1644,12 @@ static int google_chromeec_charge_control(bool v3,
 }
 
 /*
- * Battery charge sustainer (CHARGE_CONTROL v2+). Limits are applied only when
- * the override is on and they are not the full-range default (100%/0%);
- * otherwise the sustainer is disabled. If the EC already has the target
- * limits, leave it alone so a reboot doesn't reset its charging state.
+ * Battery charge sustainer (CHARGE_CONTROL v2+). With the override off the
+ * sustainer belongs to the EC and the OS (built-in default band, band set by
+ * the user): do not read nor write it. With the override on, limits are applied
+ * unless they are the full-range default (100%/0%), which disables the
+ * sustainer. If the EC already has the target limits, leave it alone so a
+ * reboot doesn't reset its charging state.
  *
  * EC firmware with CHARGE_CONTROL v3 treats a v2 request with lower < upper
  * as NO_IDLE, which cycles the battery between the limits on AC. Use v3 with
@@ -1667,6 +1669,11 @@ static void google_chromeec_init_charge_limits(void)
 	int upper = -1, lower = -1;
 	bool v3;
 
+	if (!override) {
+		printk(BIOS_INFO, "ChromeEC: charge limit override off, sustainer untouched\n");
+		return;
+	}
+
 	if (google_chromeec_get_cmd_versions(EC_CMD_CHARGE_CONTROL, &mask) ||
 	    !(mask & EC_VER_MASK(2)))
 		return;
@@ -1675,14 +1682,13 @@ static void google_chromeec_init_charge_limits(void)
 	if (google_chromeec_charge_control(v3, &params, &cur))
 		return;
 
-	if (!override) {
-		printk(BIOS_INFO, "ChromeEC: charge limit override disabled\n");
-	} else if (max_charge == 100 && min_charge == 0) {
+	if (max_charge == 100 && min_charge == 0) {
 		printk(BIOS_INFO, "ChromeEC: full-range limits; sustainer disabled\n");
 	} else if (min_charge >= max_charge) {
 		printk(BIOS_WARNING,
 		       "ChromeEC: ignoring invalid charge limits min=%u max=%u\n",
 		       min_charge, max_charge);
+		return;
 	} else {
 		upper = max_charge;
 		lower = min_charge;
