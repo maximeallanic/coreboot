@@ -41,12 +41,21 @@ static struct sm_obj_form devices = {
 };
 #endif
 
+static struct sm_obj_form power = {
+	.ui_name = "Power",
+	.obj_list = (const struct sm_object *[]) {
+		&power_on_after_fail,
+		NULL
+	},
+};
+
 static struct sm_obj_form system = {
 	.ui_name = "System",
 	.obj_list = (const struct sm_object *[]) {
 		&hyper_threading,
 		&igd_dvmt,
 		&igd_aperture,
+		&intel_tme,
 		&legacy_8254_timer,
 		&me_state,
 		&me_state_counter,
@@ -64,6 +73,7 @@ static struct sm_obj_form system = {
 
 static struct sm_obj_form *sm_root[] = {
 	&system,
+	&power,
 #if CONFIG(BOARD_GOOGLE_TANIKS) || CONFIG(BOARD_GOOGLE_TAEKO)
 	&devices,
 #endif
