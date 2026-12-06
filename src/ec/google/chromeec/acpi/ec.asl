@@ -488,6 +488,21 @@ Device (EC0)
 	Method (_Q17, 0, NotSerialized)
 	{
 		Printf ("EC: BATTERY STATUS")
+
+		/*
+		 * The EC updates EC_BATT_FLAG_AC_PRESENT in its extpower hook before raising
+		 * AC_CONNECTED/AC_DISCONNECTED, but its charger task then rewrites the whole
+		 * battery flags byte from an AC state sampled earlier in its loop. So ACEX can
+		 * still, or again, hold the old value when the OS handles _Q04/_Q05, and no AC
+		 * event follows once the charger task catches up: only this BATTERY_STATUS
+		 * event does, since the flags byte changed. Announce AC again whenever ACEX
+		 * differs from the state last reported, so that the OS ends up agreeing with
+		 * _PSR once the EC has settled.
+		 */
+		If (ACEX != \PWRS) {
+			ACUP ()
+		}
+
 		Notify (BAT0, 0x80)
 #ifdef EC_ENABLE_SECOND_BATTERY_DEVICE
 		If (CondRefOf (BAT1)) {
