@@ -13,14 +13,14 @@
 		If (ASLS == 0) {
 			Return (1)
 		}
-		If ((^BOX3.MBOX & 1) == 0) {
+		If ((MBOX & 1) == 0) {
 			Return (1)
 		}
 
 		If (Arg0) {
-			^BOX3.CLID = 3
+			CLID = 3
 		} Else {
-			^BOX3.CLID = 0
+			CLID = 0
 		}
 		Return (0)
 	}
@@ -42,15 +42,15 @@
 			Return (1)
 		}
 
-		If (^BOX3.DRDY == 0) {
-			^BOX3.CLID |= 0x80000000
+		If (DRDY == 0) {
+			CLID |= 0x80000000
 			Return (1)
 		}
 
-		^BOX3.CEVT = 2	/* Lid event */
-		^BOX3.CSTS = 3	/* BIOS dispatched an event */
+		CEVT = 2	/* Lid event */
+		CSTS = 3	/* BIOS dispatched an event */
 		/* Re-enumerate only if the driver doesn't handle hotplug */
-		If (^BOX3.CHPD == 0) {
+		If (CHPD == 0) {
 			Notify (GFX0, 0)
 		}
 		Notify (GFX0, 0x80)

@@ -4,167 +4,158 @@
 	Name (BRVA, 0) /* Brightness Valid */
 
 	/*
-	 * Pseudo device that contains methods to modify Opregion
+	 * Methods that modify Opregion
 	 * "Mailbox 3 BIOS to Driver Notification"
 	 * The BIOS to Driver Notification mailbox is intended to support
 	 * BIOS to Driver event notification or data storage for BIOS to
 	 * Driver data synchronization purpose.
 	*/
-	Device (BOX3)
+	/*
+	 * Only cover MBOX3 since Windows 10/11 doesn't like
+	 * when the full (MBOX4/MBOX5 as well) OpRegion is covered.
+	 */
+	OperationRegion (OPRG, SystemMemory, ASLS, 0x400)
+	Field (OPRG, DWordAcc, NoLock, Preserve)
 	{
-		Name (_ADR, 0)
-		/*
-		 * Only cover MBOX3 since Windows 10/11 doesn't like
-		 * when the full (MBOX4/MBOX5 as well) OpRegion is covered.
-		 */
-		OperationRegion (OPRG, SystemMemory, ASLS, 0x400)
-		Field (OPRG, DWordAcc, NoLock, Preserve)
-		{
-			// OpRegion Header
-			Offset (0x58),
-			MBOX, 32,
+		// OpRegion Header
+		Offset (0x58),
+		MBOX, 32,
 
-			// Mailbox 1
-			Offset (0x100),
-			DRDY, 32,	/* Offset 0   Driver readiness */
-			CSTS, 32,	/* Offset 4   Notification status */
-			CEVT, 32,	/* Offset 8   Current event */
-			Offset (0x1a8),
-			CHPD, 32,	/* Offset 168 Current hot plug enable indicator */
-			CLID, 32,	/* Offset 172 Current lid state indicator */
+		// Mailbox 1
+		Offset (0x100),
+		DRDY, 32,	/* Offset 0   Driver readiness */
+		CSTS, 32,	/* Offset 4   Notification status */
+		CEVT, 32,	/* Offset 8   Current event */
+		Offset (0x1a8),
+		CHPD, 32,	/* Offset 168 Current hot plug enable indicator */
+		CLID, 32,	/* Offset 172 Current lid state indicator */
 
-			// Mailbox 3
-			Offset (0x300),
-			ARDY, 1,	/* Offset 0   Driver readiness */
-			, 31,
-			ASLC, 32,	/* Offset 4   ASLE interrupt command / status */
-			TCHE, 32,	/* Offset 8   Technology enabled indicator */
-			ALSI, 32,	/* Offset 12  Current ALS illuminance reading */
-			BCLP, 32,	/* Offset 16  Backlight britness to set */
-			PFIT, 32,	/* Offset 20  Panel fitting Request */
-			CBLV, 32,	/* Offset 24  Brightness Current State */
-		}
-
-		/*
-		 * Request back-light brightness change through mailbox 3
-		 *
-		 * @param Arg0 The brightness level to set in percent
-		 * @Return 0 on success, Ones on failure
-		 * Errors: * ASLS is zero
-		 *         * Mailbox 3 support not advertised
-		 *         * Driver not loaded or not ready
-		 *         * Driver reported an error during ASLE IRQ
-		 */
-		Method (XBCM, 1, Serialized)
-		{
-			If (ASLS == 0)
-			{
-				Return (Ones)
-			}
-			If ((MBOX & 4) == 0)
-			{
-				Return (Ones)
-			}
-
-			/* Always keep BCLP up to date, even if driver is not ready.
-			   It requires a full 8-bit brightness value. 255 = 100% */
-			Local1 = Arg0 * 255 / 100
-			If (Local1 > 255) {
-				Local1 = 255
-			}
-			/* also set valid bit */
-			BCLP = Local1 | 0x80000000
-
-			If (ARDY == 0) {
-				Return (Ones)
-			}
-
-			/* Request back-light change */
-			ASLC = 0x2
-			/* Trigger IRQ */
-			ASLE = 0x1
-
-			Local0 = 0x20
-			While (Local0 > 0) {
-				Sleep (1)
-				If ((ASLC & 2) == 0) {
-					/* Request has been processed, check status: */
-					Local1 = (ASLC >> 12) & 3
-					If (Local1 == 0) {
-						Return (0)
-					} Else {
-						Return (Ones)
-					}
-				}
-				Local0--
-			}
-
-			Return (Ones)
-		}
+		// Mailbox 3
+		Offset (0x300),
+		ARDY, 1,	/* Offset 0   Driver readiness */
+		, 31,
+		ASLC, 32,	/* Offset 4   ASLE interrupt command / status */
+		TCHE, 32,	/* Offset 8   Technology enabled indicator */
+		ALSI, 32,	/* Offset 12  Current ALS illuminance reading */
+		BCLP, 32,	/* Offset 16  Backlight britness to set */
+		PFIT, 32,	/* Offset 20  Panel fitting Request */
+		CBLV, 32,	/* Offset 24  Brightness Current State */
 	}
 
 	/*
-	 * Pseudo device that contains methods to operate on GTT memory
+	 * Request back-light brightness change through mailbox 3
+	 *
+	 * @param Arg0 The brightness level to set in percent
+	 * @Return 0 on success, Ones on failure
+	 * Errors: * ASLS is zero
+	 *         * Mailbox 3 support not advertised
+	 *         * Driver not loaded or not ready
+	 *         * Driver reported an error during ASLE IRQ
 	 */
-	Device (LEGA)
+	Method (B3BC, 1, Serialized)
 	{
-		Name (_ADR, 0)
-
-		/* Divide round closest */
-		Method (DRCL, 2)
+		If (ASLS == 0)
 		{
-			Return ((Arg0 + Arg1 / 2) / Arg1)
+			Return (Ones)
+		}
+		If ((MBOX & 4) == 0)
+		{
+			Return (Ones)
 		}
 
-		Method (XBCM, 1, NotSerialized)
-		{
-			BCLV = DRCL (Arg0 * BCLM, 100)
+		/* Always keep BCLP up to date, even if driver is not ready.
+		   It requires a full 8-bit brightness value. 255 = 100% */
+		Local1 = Arg0 * 255 / 100
+		If (Local1 > 255) {
+			Local1 = 255
+		}
+		/* also set valid bit */
+		BCLP = Local1 | 0x80000000
+
+		If (ARDY == 0) {
+			Return (Ones)
 		}
 
-		/* Find value closest to BCLV in BRIG (which must be ordered) */
-		Method (XBQC, 0, NotSerialized)
-		{
-			/* Prevent DivideByZero if backlight control isn't enabled */
-			If (BCLM == 0) {
-				Return (0)
-			}
-			/* Local0: current percentage */
-			Local0 = DRCL (BCLV * 100, BCLM)
+		/* Request back-light change */
+		ASLC = 0x2
+		/* Trigger IRQ */
+		ASLE = 0x1
 
-			/* Local1: loop index (selectable values start at 2 in BRIG) */
-			Local1 = 2
-			While (Local1 < SizeOf (BRIG) - 1) {
-				/* Local[23]: adjacent values in BRIG */
-				Local2 = DeRefOf (BRIG[Local1])
-				Local3 = DeRefOf (BRIG[Local1 + 1])
-
-				If (Local0 < Local3) {
-					If (Local0 < Local2 || Local0 - Local2 < Local3 - Local0) {
-						Return (Local2)
-					} Else {
-						Return (Local3)
-					}
+		Local0 = 0x20
+		While (Local0 > 0) {
+			Sleep (1)
+			If ((ASLC & 2) == 0) {
+				/* Request has been processed, check status: */
+				Local1 = (ASLC >> 12) & 3
+				If (Local1 == 0) {
+					Return (0)
+				} Else {
+					Return (Ones)
 				}
+			}
+			Local0--
+		}
 
-				Local1++
+		Return (Ones)
+	}
+
+	/*
+	 * Methods that operate on GTT memory
+	 */
+	/* Divide round closest */
+	Method (DRCL, 2)
+	{
+		Return ((Arg0 + Arg1 / 2) / Arg1)
+	}
+
+	Method (LGBC, 1, NotSerialized)
+	{
+		BCLV = DRCL (Arg0 * BCLM, 100)
+	}
+
+	/* Find value closest to BCLV in BRIG (which must be ordered) */
+	Method (LGBQ, 0, NotSerialized)
+	{
+		/* Prevent DivideByZero if backlight control isn't enabled */
+		If (BCLM == 0) {
+			Return (0)
+		}
+		/* Local0: current percentage */
+		Local0 = DRCL (BCLV * 100, BCLM)
+
+		/* Local1: loop index (selectable values start at 2 in BRIG) */
+		Local1 = 2
+		While (Local1 < SizeOf (BRIG) - 1) {
+			/* Local[23]: adjacent values in BRIG */
+			Local2 = DeRefOf (BRIG[Local1])
+			Local3 = DeRefOf (BRIG[Local1 + 1])
+
+			If (Local0 < Local3) {
+				If (Local0 < Local2 || Local0 - Local2 < Local3 - Local0) {
+					Return (Local2)
+				} Else {
+					Return (Local3)
+				}
 			}
 
-			/* Didn't find greater/equal value: use the last */
-			Return (Local3)
+			Local1++
 		}
+
+		/* Didn't find greater/equal value: use the last */
+		Return (Local3)
 	}
 
 	Method (XBCM, 1, NotSerialized)
 	{
 		BRLV = Arg0
 		BRVA = 1
-		If (^BOX3.XBCM (Arg0) == Ones) {
+		If (B3BC (Arg0) == Ones) {
 			/*
 			 * Only touch the legacy PWM registers after the graphics driver
 			 * reprograms them during boot/resume (BCLM stays zero until then).
 			 */
 			If (BCLM != 0) {
-				^LEGA.XBCM (Arg0)
+				LGBC (Arg0)
 			}
 		}
 	}
@@ -187,7 +178,7 @@
 			Return (Local0)
 		}
 
-		Local0 = ^LEGA.XBQC ()
+		Local0 = LGBQ ()
 		If (BRVA != 0 && Local0 != BRLV) {
 			/*
 			 * The OS replays _BCM requests while the graphics driver is
@@ -200,7 +191,7 @@
 			{
 				BRCT = 1
 				XBCM (BRLV)
-				Local0 = ^LEGA.XBQC ()
+				Local0 = LGBQ ()
 				BRCT = 0
 			}
 		}
