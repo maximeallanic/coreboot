@@ -17,6 +17,13 @@ const struct pad_config *variant_gpio_table(size_t *num);
 const struct pad_config *variant_gpio_override_table(size_t *num);
 const struct pad_config *variant_early_gpio_table(size_t *num);
 const struct pad_config *variant_romstage_gpio_table(size_t *num);
+/*
+ * Pads configured on a cold boot only, never on a S3 resume (the variant wants them left
+ * as the OS left them). The early one is applied late in bootblock, once the sleep state
+ * can be read, the romstage one with the romstage table. Default: none.
+ */
+const struct pad_config *variant_early_cold_boot_gpio_table(size_t *num);
+const struct pad_config *variant_romstage_cold_boot_gpio_table(size_t *num);
 void fw_config_gpio_padbased_override(struct pad_config *padbased_table);
 
 const struct mb_cfg *variant_memory_params(void);

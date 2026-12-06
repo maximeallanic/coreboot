@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <acpi/acpi.h>
 #include <baseboard/gpio.h>
 #include <baseboard/variants.h>
 #include <fsp/api.h>
@@ -23,4 +24,15 @@ void mainboard_memory_init_params(FSPM_UPD *memupd)
 
 	pads = variant_romstage_gpio_table(&pads_num);
 	gpio_configure_pads(pads, pads_num);
+
+	if (!acpi_is_wakeup_s3()) {
+		pads = variant_romstage_cold_boot_gpio_table(&pads_num);
+		gpio_configure_pads(pads, pads_num);
+	}
+}
+
+const struct pad_config *__weak variant_romstage_cold_boot_gpio_table(size_t *num)
+{
+	*num = 0;
+	return NULL;
 }

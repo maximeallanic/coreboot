@@ -92,17 +92,6 @@ static const struct pad_config early_gpio_table[] = {
 	PAD_CFG_NF(GPP_H6, NONE, DEEP, NF1),
 	/* H7  : I2C1_SCL ==> PCH_I2C_TPM_SCL */
 	PAD_CFG_NF(GPP_H7, NONE, DEEP, NF1),
-	/*
-	 * D1  : ISH_GP1 ==> FP_RST_ODL
-	 * FP_RST_ODL comes out of reset as hi-z and does not have an external pull-down.
-	 * To ensure proper power sequencing for the FPMCU device, reset signal is driven low
-	 * early on in bootblock, followed by enabling of power. Reset signal is deasserted
-	 * later on in ramstage. Since reset signal is asserted in bootblock, it results in
-	 * FPMCU not working after a S3 resume. This is a known issue.
-	 */
-	PAD_CFG_GPO(GPP_D1, 0, DEEP),
-	/* D2  : ISH_GP2 ==> EN_FP_PWR */
-	PAD_CFG_GPO(GPP_D2, 1, DEEP),
 	/* D11 : ISH_SPI_MISO ==> EN_PP3300_SSD */
 	PAD_CFG_GPO(GPP_D11, 1, DEEP),
 	/* E0  : SATAXPCIE0 ==> WWAN_PERST_L (updated in ramstage) */
@@ -141,13 +130,32 @@ static const struct pad_config romstage_gpio_table[] = {
 	/* C1  : SMBDATA ==> USI_RST_L */
 	PAD_CFG_GPO(GPP_C1, 0, DEEP),
 
+	/* F21 : EXT_PWR_GATE2# ==> WWAN_FCPO_L (set here for correct power sequencing) */
+	PAD_CFG_GPO(GPP_F21, 1, DEEP),
+};
+
+/*
+ * FPMCU power sequence, cold boot only. The FPMCU keeps its power and its running firmware
+ * across S3: the tables below are never applied on a S3 resume (see bootblock.c, romstage.c
+ * and variant_configure_pads() in variant.c), which leave the pads as the OS left them.
+ *
+ * FP_RST_ODL comes out of reset as hi-z and does not have an external pull-down. To ensure
+ * proper power sequencing for the FPMCU device, the reset signal is driven low first and
+ * power is enabled next; FPMCU power is then cut again in romstage and the ACPI power
+ * resource (_ON/_OFF of CRFP) powers it and releases the reset when the OS needs it.
+ */
+static const struct pad_config early_cold_boot_gpio_table[] = {
+	/* D1  : ISH_GP1 ==> FP_RST_ODL */
+	PAD_CFG_GPO(GPP_D1, 0, DEEP),
+	/* D2  : ISH_GP2 ==> EN_FP_PWR */
+	PAD_CFG_GPO(GPP_D2, 1, DEEP),
+};
+
+static const struct pad_config romstage_cold_boot_gpio_table[] = {
 	/* D1  : ISH_GP1 ==> FP_RST_ODL */
 	PAD_CFG_GPO(GPP_D1, 0, DEEP),
 	/* D2  : ISH_GP2 ==> EN_FP_PWR */
 	PAD_CFG_GPO(GPP_D2, 0, DEEP),
-
-	/* F21 : EXT_PWR_GATE2# ==> WWAN_FCPO_L (set here for correct power sequencing) */
-	PAD_CFG_GPO(GPP_F21, 1, DEEP),
 };
 
 const struct pad_config *variant_gpio_override_table(size_t *num)
@@ -166,4 +174,16 @@ const struct pad_config *variant_romstage_gpio_table(size_t *num)
 {
 	*num = ARRAY_SIZE(romstage_gpio_table);
 	return romstage_gpio_table;
+}
+
+const struct pad_config *variant_early_cold_boot_gpio_table(size_t *num)
+{
+	*num = ARRAY_SIZE(early_cold_boot_gpio_table);
+	return early_cold_boot_gpio_table;
+}
+
+const struct pad_config *variant_romstage_cold_boot_gpio_table(size_t *num)
+{
+	*num = ARRAY_SIZE(romstage_cold_boot_gpio_table);
+	return romstage_cold_boot_gpio_table;
 }
