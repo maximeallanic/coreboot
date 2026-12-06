@@ -48,6 +48,15 @@ static const struct pad_config override_gpio_table[] = {
 	PAD_NC(GPP_E22, NONE),
 	/* E23 : DDPA_CTRLDATA ==> NC */
 	PAD_NC(GPP_E23, NONE),
+	/*
+	 * F17 : THC1_SPI2_RST# ==> EC_PCH_INT_ODL
+	 * The EC signals both MKBP and S3 wake events on this line (GPIO_PCH_WAKE_L is
+	 * GPIO_EC_PCH_INT_ODL in the redrix EC). The baseboard routes it to IOAPIC only,
+	 * which is enough to wake from S0ix but leaves no GPE to wake the PCH from S3:
+	 * opening the lid then never resumes the system. Route it to SCI as well, so that
+	 * GPE_EC_WAKE (the _PRW of LID0 and CREC) can wake from S3.
+	 */
+	PAD_CFG_GPI_IRQ_WAKE_LOCK(GPP_F17, NONE, LEVEL, INVERT, LOCK_CONFIG),
 	/* F20 : EXT_PWR_GATE# ==> NC */
 	PAD_NC(GPP_F20, NONE),
 
