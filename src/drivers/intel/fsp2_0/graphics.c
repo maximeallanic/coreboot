@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <acpi/acpi.h>
 #include <boot/coreboot_tables.h>
 #include <console/console.h>
 #include <elog.h>
@@ -83,7 +84,12 @@ void fsp_report_framebuffer_info(const uint64_t framebuffer_bar,
 	ginfo = fsp_find_extension_hob_by_guid(fsp_graphics_info_guid, &size);
 
 	if (!ginfo || size < sizeof(*ginfo)) {
-		printk(BIOS_ALERT, "Graphics hand-off block not found\n");
+		/*
+		 * FSP does not run the graphics (GOP) init on a S3 resume: no hand-off block is
+		 * expected, and nothing needs one as the OS restores its own display state.
+		 */
+		printk(acpi_is_wakeup_s3() ? BIOS_DEBUG : BIOS_ALERT,
+		       "Graphics hand-off block not found\n");
 		update_fw_splash_screen_event(FW_SPLASH_SCREEN_DISABLED);
 		return;
 	}
